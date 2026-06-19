@@ -1,11 +1,13 @@
 """Tests for the host seam: AffordanceError and the Host Protocol surface."""
 
+import pytest
+
 from face_dancer.hosts import AffordanceError, Host
 
 
 def test_affordance_error_is_an_exception() -> None:
     assert issubclass(AffordanceError, Exception)
-    with __import__("pytest").raises(AffordanceError):
+    with pytest.raises(AffordanceError):
         raise AffordanceError("nope")
 
 
