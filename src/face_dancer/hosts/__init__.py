@@ -3,3 +3,10 @@
 Real hosts (game engines, DM agents, human-run Discord sessions) are external;
 these mocks exist for unit and integration testing only.
 """
+
+from face_dancer.hosts.base import AffordanceError, Host
+
+__all__ = [
+    "AffordanceError",
+    "Host",
+]
