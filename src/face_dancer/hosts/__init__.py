@@ -5,8 +5,10 @@ these mocks exist for unit and integration testing only.
 """
 
 from face_dancer.hosts.base import AffordanceError, Host
+from face_dancer.hosts.prose import ProseHost
 
 __all__ = [
     "AffordanceError",
     "Host",
+    "ProseHost",
 ]
