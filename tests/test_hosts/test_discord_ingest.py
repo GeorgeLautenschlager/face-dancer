@@ -28,3 +28,39 @@ def test_ingest_admits_valid_propose_delta():
 def test_ingest_returns_no_structured_block_for_plain_prose():
     outcome = ingest("Markus, the dragon breathes fire at you!")
     assert isinstance(outcome, NoStructuredBlock)
+
+
+from face_dancer.hosts.discord.ingest import Rejected
+from face_dancer.protocol import ApplyDelta
+
+
+def _valid_apply() -> ApplyDelta:
+    return ApplyDelta(
+        correlation_id=uuid4(),
+        delta=Delta(op=EffectOp.REDUCE, tags=frozenset({"fire"}), payload={"amount": 3}),
+    )
+
+
+def test_ingest_admits_valid_apply_delta():
+    outcome = ingest(_block(_valid_apply().model_dump_json()))
+    assert isinstance(outcome, Admitted)
+    assert isinstance(outcome.message, ApplyDelta)
+
+
+def test_ingest_rejects_malformed_json():
+    outcome = ingest(_block("{not valid json"))
+    assert isinstance(outcome, Rejected)
+    assert outcome.reason  # non-empty, human-readable
+
+
+def test_ingest_rejects_unknown_message_type():
+    outcome = ingest(_block('{"type": "nonsense", "correlation_id": "x"}'))
+    assert isinstance(outcome, Rejected)
+    assert "nonsense" in outcome.reason
+
+
+def test_ingest_rejects_structurally_invalid_body():
+    # type is valid but required fields (correlation_id, delta) are missing
+    outcome = ingest(_block('{"type": "propose_delta"}'))
+    assert isinstance(outcome, Rejected)
+    assert outcome.reason
