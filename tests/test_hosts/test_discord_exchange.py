@@ -91,3 +91,20 @@ def test_expire_strict_boundary_at_ttl_is_not_expired():
     clock.t = 10.0  # idle == ttl is NOT expired (strict >)
     assert store.expire() == []
     assert store.get(exchange.delta_id) is not None
+
+
+def test_touch_spares_an_otherwise_stale_exchange():
+    clock = _Clock(0.0)
+    store = ExchangeStore(ttl_seconds=10, now=clock, mint=_minter(UUID(int=1)))
+    exchange = store.open()
+    clock.t = 8.0
+    store.touch(exchange.delta_id)
+    clock.t = 15.0  # idle since touch is 7 < 10, so it survives
+    assert store.expire() == []
+    assert store.get(exchange.delta_id) is not None
+
+
+def test_touch_unknown_raises_keyerror():
+    store = ExchangeStore(ttl_seconds=10)
+    with pytest.raises(KeyError):
+        store.touch(UUID(int=99))
