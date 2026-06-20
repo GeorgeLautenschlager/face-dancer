@@ -45,6 +45,11 @@ class DiscordTransport:
 
     async def send(self, text: str) -> str:
         channel = self._client.get_channel(self._channel_id)
+        if channel is None:
+            raise RuntimeError(
+                f"channel {self._channel_id} not found in cache; "
+                "ensure the bot is connected and has access to the channel"
+            )
         message = await channel.send(text)
         return str(message.id)
 

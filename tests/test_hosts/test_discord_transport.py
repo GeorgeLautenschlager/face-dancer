@@ -62,11 +62,19 @@ async def test_fake_transport_deliver_without_subscriber_raises():
         await transport.deliver(_msg(mentions=frozenset()))
 
 
+async def test_fake_transport_send_without_subscriber_is_allowed():
+    # Outbound is independent of subscription; posting prose needs no handler.
+    transport = FakeTransport()
+    sent_id = await transport.send("hello")
+
+    assert transport.sent == ["hello"]
+    assert sent_id == "fake-1"
+
+
 def test_fake_transport_double_subscribe_raises():
     transport = FakeTransport()
 
-    async def handler(msg: InboundMessage) -> None:
-        return None
+    async def handler(msg: InboundMessage) -> None: ...
 
     transport.subscribe(handler)
     with pytest.raises(RuntimeError):
@@ -80,6 +88,7 @@ def test_public_exports_available_from_package():
     assert hasattr(discord_host, "InboundHandler")
     assert hasattr(discord_host, "Transport")
     assert hasattr(discord_host, "FakeTransport")
+    assert hasattr(discord_host, "DiscordTransport")
     assert hasattr(discord_host, "is_addressed")
 
 
