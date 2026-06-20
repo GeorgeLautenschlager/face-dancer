@@ -78,3 +78,10 @@ def test_ingest_tolerates_prose_around_single_block():
     content = f"Hey Markus, resolve this:\n{_block(_valid_propose().model_dump_json())}\nThanks!"
     outcome = ingest(content)
     assert isinstance(outcome, Admitted)
+
+
+def test_ingest_public_exports_available_from_package():
+    from face_dancer.hosts import discord as discord_host
+
+    for name in ("ingest", "Admitted", "Rejected", "NoStructuredBlock", "IngestOutcome", "BLOCK_TAG"):
+        assert hasattr(discord_host, name)
