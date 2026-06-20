@@ -9,6 +9,7 @@ from face_dancer.hosts.discord.ingest import (
     Rejected,
     ingest,
 )
+from face_dancer.hosts.discord.renderer import render
 from face_dancer.hosts.discord.transport import (
     FakeTransport,
     InboundHandler,
@@ -18,6 +19,7 @@ from face_dancer.hosts.discord.transport import (
 )
 
 __all__ = [
+    "render",
     "BLOCK_TAG",
     "Admitted",
     "DiscordTransport",
@@ -30,4 +32,5 @@ __all__ = [
     "Transport",
     "ingest",
     "is_addressed",
+    "render",
 ]

@@ -5,7 +5,15 @@ from uuid import uuid4
 import pytest
 
 from face_dancer.hosts.discord.renderer import render
-from face_dancer.protocol import Claim, ClaimEffect, Contest, Delta, EffectOp, ProposeDelta, RollResult
+from face_dancer.protocol import (
+    Claim,
+    ClaimEffect,
+    Contest,
+    Delta,
+    EffectOp,
+    ProposeDelta,
+    RollResult,
+)
 
 
 def test_render_roll_result_positive_modifier():
@@ -38,21 +46,43 @@ def _contest(claims):
 
 def test_render_contest_scale_half():
     contest = _contest(
-        [Claim(claim="I'm fire-resistant", effect=ClaimEffect(op=EffectOp.SCALE, payload={"factor": 0.5}))]
+        [
+            Claim(
+                claim="I'm fire-resistant",
+                effect=ClaimEffect(op=EffectOp.SCALE, payload={"factor": 0.5}),
+            )
+        ]
     )
-    assert render(contest, speaker="Markus") == "Markus contests: I'm fire-resistant (halves the amount)."
+    assert render(contest, speaker="Markus") == (
+        "Markus contests: I'm fire-resistant (halves the amount)."
+    )
 
 
 def test_render_contest_grant_save():
-    contest = _contest([Claim(claim="and I get a save", effect=ClaimEffect(op=EffectOp.GRANT_SAVE))])
-    assert render(contest, speaker="Markus") == "Markus contests: and I get a save (calls for a saving throw)."
+    contest = _contest(
+        [
+            Claim(
+                claim="and I get a save",
+                effect=ClaimEffect(op=EffectOp.GRANT_SAVE),
+            )
+        ]
+    )
+    assert render(contest, speaker="Markus") == (
+        "Markus contests: and I get a save (calls for a saving throw)."
+    )
 
 
 def test_render_contest_multiple_claims_joined_with_one_period():
     contest = _contest(
         [
-            Claim(claim="I'm fire-resistant", effect=ClaimEffect(op=EffectOp.SCALE, payload={"factor": 0.5})),
-            Claim(claim="and I get a save", effect=ClaimEffect(op=EffectOp.GRANT_SAVE)),
+            Claim(
+                claim="I'm fire-resistant",
+                effect=ClaimEffect(op=EffectOp.SCALE, payload={"factor": 0.5}),
+            ),
+            Claim(
+                claim="and I get a save",
+                effect=ClaimEffect(op=EffectOp.GRANT_SAVE),
+            ),
         ]
     )
     out = render(contest, speaker="Markus")
@@ -94,13 +124,29 @@ def test_render_contest_replace():
 
 def test_render_contest_scale_double():
     contest = _contest(
-        [Claim(claim="I'm vulnerable", effect=ClaimEffect(op=EffectOp.SCALE, payload={"factor": 2}))]
+        [
+            Claim(
+                claim="I'm vulnerable",
+                effect=ClaimEffect(op=EffectOp.SCALE, payload={"factor": 2}),
+            )
+        ]
     )
     assert "(doubles the amount)" in render(contest, speaker="Markus")
 
 
 def test_render_contest_scale_other_factor():
     contest = _contest(
-        [Claim(claim="weird scaling", effect=ClaimEffect(op=EffectOp.SCALE, payload={"factor": 3}))]
+        [
+            Claim(
+                claim="weird scaling",
+                effect=ClaimEffect(op=EffectOp.SCALE, payload={"factor": 3}),
+            )
+        ]
     )
     assert "(scales the amount by ×3)" in render(contest, speaker="Markus")
+
+
+def test_render_exported_from_package():
+    from face_dancer.hosts import discord as discord_host
+
+    assert hasattr(discord_host, "render")
