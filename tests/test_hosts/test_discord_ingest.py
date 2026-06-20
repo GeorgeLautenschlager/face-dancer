@@ -2,8 +2,8 @@
 
 from uuid import uuid4
 
-from face_dancer.hosts.discord.ingest import Admitted, NoStructuredBlock, ingest
-from face_dancer.protocol import Delta, EffectOp, ProposeDelta
+from face_dancer.hosts.discord.ingest import Admitted, NoStructuredBlock, Rejected, ingest
+from face_dancer.protocol import ApplyDelta, Delta, EffectOp, ProposeDelta
 
 
 def _block(body: str) -> str:
@@ -14,6 +14,13 @@ def _valid_propose() -> ProposeDelta:
     return ProposeDelta(
         correlation_id=uuid4(),
         delta=Delta(op=EffectOp.REDUCE, tags=frozenset({"fire"}), payload={"amount": 5}),
+    )
+
+
+def _valid_apply() -> ApplyDelta:
+    return ApplyDelta(
+        correlation_id=uuid4(),
+        delta=Delta(op=EffectOp.REDUCE, tags=frozenset({"fire"}), payload={"amount": 3}),
     )
 
 
@@ -28,17 +35,6 @@ def test_ingest_admits_valid_propose_delta():
 def test_ingest_returns_no_structured_block_for_plain_prose():
     outcome = ingest("Markus, the dragon breathes fire at you!")
     assert isinstance(outcome, NoStructuredBlock)
-
-
-from face_dancer.hosts.discord.ingest import Rejected
-from face_dancer.protocol import ApplyDelta
-
-
-def _valid_apply() -> ApplyDelta:
-    return ApplyDelta(
-        correlation_id=uuid4(),
-        delta=Delta(op=EffectOp.REDUCE, tags=frozenset({"fire"}), payload={"amount": 3}),
-    )
 
 
 def test_ingest_admits_valid_apply_delta():
@@ -83,5 +79,13 @@ def test_ingest_tolerates_prose_around_single_block():
 def test_ingest_public_exports_available_from_package():
     from face_dancer.hosts import discord as discord_host
 
-    for name in ("ingest", "Admitted", "Rejected", "NoStructuredBlock", "IngestOutcome", "BLOCK_TAG"):
+    export_names = (
+        "ingest",
+        "Admitted",
+        "Rejected",
+        "NoStructuredBlock",
+        "IngestOutcome",
+        "BLOCK_TAG",
+    )
+    for name in export_names:
         assert hasattr(discord_host, name)
