@@ -41,3 +41,27 @@ class Transport(Protocol):
 def is_addressed(message: InboundMessage, character_id: str) -> bool:
     """True when this character is mentioned in the message (the phase-1 turn model)."""
     return character_id in message.mentions
+
+
+class FakeTransport:
+    """In-memory Transport for tests: captures outbound text, replays inbound on demand."""
+
+    def __init__(self) -> None:
+        self.sent: list[str] = []
+        self._handler: InboundHandler | None = None
+        self._ids = count(1)
+
+    def subscribe(self, handler: InboundHandler) -> None:
+        if self._handler is not None:
+            raise RuntimeError("a handler is already subscribed")
+        self._handler = handler
+
+    async def send(self, text: str) -> str:
+        self.sent.append(text)
+        return f"fake-{next(self._ids)}"
+
+    async def deliver(self, message: InboundMessage) -> None:
+        """Test helper: simulate an inbound channel message by invoking the handler."""
+        if self._handler is None:
+            raise RuntimeError("no handler subscribed; call subscribe() first")
+        await self._handler(message)

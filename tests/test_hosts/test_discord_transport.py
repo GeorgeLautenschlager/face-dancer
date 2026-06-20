@@ -29,3 +29,48 @@ def test_is_addressed_true_among_several_mentions():
 
 def test_is_addressed_false_with_no_mentions():
     assert is_addressed(_msg(mentions=frozenset()), "char-1") is False
+
+
+import pytest
+
+from face_dancer.hosts.discord.transport import FakeTransport
+
+
+async def test_fake_transport_delivers_inbound_to_subscriber():
+    transport = FakeTransport()
+    received: list[InboundMessage] = []
+
+    async def handler(msg: InboundMessage) -> None:
+        received.append(msg)
+
+    transport.subscribe(handler)
+    msg = _msg(mentions=frozenset({"char-1"}))
+    await transport.deliver(msg)
+
+    assert received == [msg]
+
+
+async def test_fake_transport_captures_sent_with_distinct_ids():
+    transport = FakeTransport()
+    id1 = await transport.send("first")
+    id2 = await transport.send("second")
+
+    assert transport.sent == ["first", "second"]
+    assert id1 != id2
+
+
+async def test_fake_transport_deliver_without_subscriber_raises():
+    transport = FakeTransport()
+    with pytest.raises(RuntimeError):
+        await transport.deliver(_msg(mentions=frozenset()))
+
+
+def test_fake_transport_double_subscribe_raises():
+    transport = FakeTransport()
+
+    async def handler(msg: InboundMessage) -> None:
+        return None
+
+    transport.subscribe(handler)
+    with pytest.raises(RuntimeError):
+        transport.subscribe(handler)
