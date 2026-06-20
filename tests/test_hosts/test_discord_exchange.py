@@ -108,3 +108,10 @@ def test_touch_unknown_raises_keyerror():
     store = ExchangeStore(ttl_seconds=10)
     with pytest.raises(KeyError):
         store.touch(UUID(int=99))
+
+
+def test_exchange_types_exported_from_package():
+    from face_dancer.hosts import discord as discord_host
+
+    assert hasattr(discord_host, "Exchange")
+    assert hasattr(discord_host, "ExchangeStore")

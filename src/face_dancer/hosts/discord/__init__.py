@@ -1,6 +1,7 @@
 """The Discord host: a concrete instance of the Session/Host seam over a real channel."""
 
 from face_dancer.hosts.discord.client import DiscordTransport
+from face_dancer.hosts.discord.exchange import Exchange, ExchangeStore
 from face_dancer.hosts.discord.ingest import (
     BLOCK_TAG,
     Admitted,
@@ -22,6 +23,8 @@ __all__ = [
     "BLOCK_TAG",
     "Admitted",
     "DiscordTransport",
+    "Exchange",
+    "ExchangeStore",
     "FakeTransport",
     "InboundHandler",
     "InboundMessage",
