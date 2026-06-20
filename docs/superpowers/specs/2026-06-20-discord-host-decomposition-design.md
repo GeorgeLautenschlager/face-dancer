@@ -61,7 +61,10 @@ Restart persistence becomes a later deferred issue (H).
 
 ## 4. The issues
 
-GitHub issue numbers: **A #51 · B #52 · D #53 · C1 #54 · C2 #55 · E #56 · F #57 · G #58 · H #59.**
+GitHub issue numbers: **A #51 · B #52 · D #53 · C1 #54 · C2a #55 · C2b #60 · E #56 · F #57 · G #58 · H #59.**
+
+(Update: during planning, C2 was split again for local-model tractability — **C2a #55** is the
+pure routing classifier, **C2b #60** the async session + dispatcher shell. See §"C2" below.)
 
 ### Phase 1 — structured pass-through
 
@@ -87,11 +90,21 @@ Pure, synchronous data structure: mint `delta_id`s, track in-flight exchanges ke
 `delta_id`, correlate inbound messages to the right exchange, expire on timeout. No async.
 Fully TDD-able in isolation. *(Split out of the original C for local-model sizing.)*
 
-**C2. Async `Session` adapter + inbound dispatcher**
-The thin async layer over C1: the future-based Discord `Session` whose `adjudicate_*` post via
-A and `await` futures the dispatcher resolves through C1's store. Implements D1. *AC: P1-#3
-(delta_id minted, exchange reassembled from interleaved messages), P1-#4 (full reactive
-round-trip over Discord, model-free).*
+**C2 — split into C2a (#55) and C2b (#60) for local-model tractability.** The original C2's
+routing decision is pure and exhaustively testable; its async mechanism is not. Splitting lets
+the brain ship and be reviewed on its own.
+
+**C2a. Routing classifier (#55)** — pure, synchronous `classify(message, *, store, character_id)
+-> StartExchange | DeliverToExchange | ReplyError | Ignore`, routing through B (ingest), A
+(is_addressed), and C1 (store.get). Encodes the addressing asymmetry (new exchange needs a
+mention; correlated follow-up does not) and the never-proposed-`delta_id` rejection (AC P1-#5).
+No async, no I/O, no mutation.
+
+**C2b. Async session + dispatcher shell (#60)** — the future-based Discord `Session` whose
+`adjudicate_*` render (D) + post (A) and block on a `concurrent.futures.Future`, plus the inbound
+dispatcher that executes C2a's verdicts: mint+spawn (off-loop `ResolutionLoop` via
+`asyncio.to_thread`), resolve waiters, post errors. Implements D1. *AC: P1-#3 (delta_id minted,
+exchange reassembled from interleaved messages), P1-#4 (full reactive round-trip, model-free).*
 
 **E. Phase-1 acceptance suite**
 The P1 acceptance criteria as executable tests over the Discord host (mirrors the #28 AC
@@ -122,9 +135,10 @@ Out of the first build per D2.
 
 ## 5. Sequencing
 
-Phase 1: **A → (B, D in parallel) → C1 → C2 → E.**
-C2 is the integration core — it uses A to post/receive, B to validate inbound, D to render
-outbound, and C1 to track exchanges — so it lands after them and before the suite.
+Phase 1: **A → (B, D in parallel) → C1 → C2a → C2b → E.**
+C2b is the integration core — it uses A to post/receive, B to validate inbound, D to render
+outbound, C1 to track exchanges, and C2a to decide routing — so it lands after them and before
+the suite. C2a (pure classifier) lands after C1 and before C2b.
 
 Phase 2/3: **F → G**, after Phase 1 lands.
 
