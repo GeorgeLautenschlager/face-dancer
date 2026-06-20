@@ -49,3 +49,17 @@ def test_get_unknown_returns_none():
 def test_injected_mint_is_used():
     store = ExchangeStore(ttl_seconds=10, now=_Clock(0.0), mint=_minter(UUID(int=42)))
     assert store.open().delta_id == UUID(int=42)
+
+
+def test_close_removes_the_exchange():
+    store = ExchangeStore(ttl_seconds=10, now=_Clock(0.0), mint=_minter(UUID(int=1)))
+    exchange = store.open()
+    store.close(exchange.delta_id)
+    assert store.get(exchange.delta_id) is None
+    assert len(store) == 0
+
+
+def test_close_unknown_raises_keyerror():
+    store = ExchangeStore(ttl_seconds=10)
+    with pytest.raises(KeyError):
+        store.close(UUID(int=99))
