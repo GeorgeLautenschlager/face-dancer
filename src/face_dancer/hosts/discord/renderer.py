@@ -38,6 +38,8 @@ def _render_roll_result(result: RollResult, speaker: str) -> str:
 
 
 def _render_contest(contest: Contest, speaker: str) -> str:
+    # claim values are mechanical phrase fragments (no trailing punctuation), so the single
+    # terminating period below is correct; the renderer does not normalize claim punctuation.
     if not contest.claims:
         return f"{speaker} raises no objection."
     rendered = "; ".join(_render_claim(claim) for claim in contest.claims)
@@ -51,6 +53,7 @@ def _render_claim(claim: Claim) -> str:
 
 
 def _effect_phrase(effect: ClaimEffect) -> str:
+    """Translate a ClaimEffect into the parenthetical phrase for channel prose."""
     if effect.op is EffectOp.SCALE:
         factor = effect.payload.get("factor")
         if factor == 0.5:

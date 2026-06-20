@@ -90,7 +90,6 @@ def test_render_contest_multiple_claims_joined_with_one_period():
         "Markus contests: I'm fire-resistant (halves the amount); "
         "and I get a save (calls for a saving throw)."
     )
-    assert out.count(".") == 1
 
 
 def test_render_contest_claim_only_has_no_parenthetical():
@@ -104,22 +103,26 @@ def test_render_contest_empty_claims_guard():
 
 def test_render_contest_negate():
     contest = _contest([Claim(claim="I'm immune", effect=ClaimEffect(op=EffectOp.NEGATE))])
-    assert "(negates it)" in render(contest, speaker="Markus")
+    assert render(contest, speaker="Markus") == "Markus contests: I'm immune (negates it)."
 
 
 def test_render_contest_reduce():
     contest = _contest([Claim(claim="armor soaks some", effect=ClaimEffect(op=EffectOp.REDUCE))])
-    assert "(reduces the amount)" in render(contest, speaker="Markus")
+    assert render(contest, speaker="Markus") == (
+        "Markus contests: armor soaks some (reduces the amount)."
+    )
 
 
 def test_render_contest_modify_roll():
     contest = _contest([Claim(claim="bless me", effect=ClaimEffect(op=EffectOp.MODIFY_ROLL))])
-    assert "(modifies the roll)" in render(contest, speaker="Markus")
+    assert render(contest, speaker="Markus") == "Markus contests: bless me (modifies the roll)."
 
 
 def test_render_contest_replace():
     contest = _contest([Claim(claim="counterspell", effect=ClaimEffect(op=EffectOp.REPLACE))])
-    assert "(replaces the effect)" in render(contest, speaker="Markus")
+    assert render(contest, speaker="Markus") == (
+        "Markus contests: counterspell (replaces the effect)."
+    )
 
 
 def test_render_contest_scale_double():
@@ -131,7 +134,9 @@ def test_render_contest_scale_double():
             )
         ]
     )
-    assert "(doubles the amount)" in render(contest, speaker="Markus")
+    assert render(contest, speaker="Markus") == (
+        "Markus contests: I'm vulnerable (doubles the amount)."
+    )
 
 
 def test_render_contest_scale_other_factor():
@@ -143,7 +148,14 @@ def test_render_contest_scale_other_factor():
             )
         ]
     )
-    assert "(scales the amount by ×3)" in render(contest, speaker="Markus")
+    assert render(contest, speaker="Markus") == (
+        "Markus contests: weird scaling (scales the amount by ×3)."
+    )
+
+
+def test_render_contest_scale_no_factor():
+    contest = _contest([Claim(claim="some scaling", effect=ClaimEffect(op=EffectOp.SCALE))])
+    assert render(contest, speaker="Markus") == "Markus contests: some scaling (scales the amount)."
 
 
 def test_render_exported_from_package():

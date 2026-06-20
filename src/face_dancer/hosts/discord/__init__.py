@@ -19,7 +19,6 @@ from face_dancer.hosts.discord.transport import (
 )
 
 __all__ = [
-    "render",
     "BLOCK_TAG",
     "Admitted",
     "DiscordTransport",
