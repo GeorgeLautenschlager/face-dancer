@@ -189,15 +189,20 @@ def test_ac06_scoped_perception_keeps_hidden_entities_out_of_intents() -> None:
     )
     scope = Scope(subject="me", tags=frozenset())  # no darkvision
     filtered = PerceptionScopeFilter().filter(scene, scope)
-    assert [e.name for e in filtered.entities] == ["goblin"]  # lurker dropped
+    assert [e.name for e in filtered.entities] == ["goblin"]  # the filter drops lurker
 
     policy = DecisionPolicy(gateway=NullModelGateway())
     strike = Capability(name="strike", description="hit a foe")
+
+    # Without scope filtering the hidden entity is a perfectly valid target...
+    unfiltered = [Candidate(capability=strike, target=e.name) for e in scene.entities]
+    assert "lurker" in {c.target for c in unfiltered}
+
+    # ...but the character only forms intents over what it perceives (the filtered
+    # scene), so no emitted intent can reference the hidden entity.
     candidates = [Candidate(capability=strike, target=e.name) for e in filtered.entities]
-    intent = policy.choose_tactical(candidates, filtered, Goals())
-    emitted_targets = {intent.target}
-    assert "lurker" not in emitted_targets
-    assert "lurker" not in {c.target for c in candidates}
+    intents = [policy.choose_tactical([c], filtered, Goals()) for c in candidates]
+    assert "lurker" not in {i.target for i in intents}
 
 
 # --- AC7 ---
