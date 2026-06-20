@@ -42,6 +42,8 @@ class ExchangeStore:
         """Mint a delta_id and register a new live exchange at the current time."""
         moment = self._now()
         exchange = Exchange(delta_id=self._mint(), created_at=moment, last_activity=moment)
+        if exchange.delta_id in self._exchanges:
+            raise ValueError(f"mint() returned a duplicate delta_id {exchange.delta_id!r}")
         self._exchanges[exchange.delta_id] = exchange
         return exchange
 

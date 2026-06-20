@@ -99,9 +99,39 @@ def test_touch_spares_an_otherwise_stale_exchange():
     exchange = store.open()
     clock.t = 8.0
     store.touch(exchange.delta_id)
+    touched = store.get(exchange.delta_id)
+    assert touched is not None
+    assert touched.last_activity == 8.0  # touch moved the activity clock forward
+    assert touched.created_at == 0.0  # but preserved creation time
     clock.t = 15.0  # idle since touch is 7 < 10, so it survives
     assert store.expire() == []
     assert store.get(exchange.delta_id) is not None
+
+
+def test_open_rejects_a_duplicate_minted_id():
+    store = ExchangeStore(ttl_seconds=10, now=_Clock(0.0), mint=_minter(UUID(int=1), UUID(int=1)))
+    store.open()
+    with pytest.raises(ValueError):
+        store.open()
+
+
+def test_expire_removes_multiple_idle_and_leaves_fresh():
+    clock = _Clock(0.0)
+    store = ExchangeStore(
+        ttl_seconds=10,
+        now=clock,
+        mint=_minter(UUID(int=1), UUID(int=2), UUID(int=3)),
+    )
+    stale_one = store.open()
+    stale_two = store.open()
+    fresh = store.open()
+    clock.t = 9.0
+    store.touch(fresh.delta_id)  # keep the third alive
+    clock.t = 11.0  # stale_one/stale_two idle 11 > 10; fresh idle 2 < 10
+    expired_ids = {ex.delta_id for ex in store.expire()}
+    assert expired_ids == {stale_one.delta_id, stale_two.delta_id}
+    assert store.get(fresh.delta_id) is not None
+    assert len(store) == 1
 
 
 def test_touch_unknown_raises_keyerror():
