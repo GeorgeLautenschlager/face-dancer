@@ -64,3 +64,17 @@ def test_ingest_rejects_structurally_invalid_body():
     outcome = ingest(_block('{"type": "propose_delta"}'))
     assert isinstance(outcome, Rejected)
     assert outcome.reason
+
+
+def test_ingest_rejects_multiple_blocks():
+    body = _valid_propose().model_dump_json()
+    content = f"{_block(body)}\nand also\n{_block(body)}"
+    outcome = ingest(content)
+    assert isinstance(outcome, Rejected)
+    assert "multiple" in outcome.reason
+
+
+def test_ingest_tolerates_prose_around_single_block():
+    content = f"Hey Markus, resolve this:\n{_block(_valid_propose().model_dump_json())}\nThanks!"
+    outcome = ingest(content)
+    assert isinstance(outcome, Admitted)
