@@ -74,3 +74,13 @@ def test_fake_transport_double_subscribe_raises():
     transport.subscribe(handler)
     with pytest.raises(RuntimeError):
         transport.subscribe(handler)
+
+
+def test_public_exports_available_from_package():
+    from face_dancer.hosts import discord as discord_host
+
+    assert hasattr(discord_host, "InboundMessage")
+    assert hasattr(discord_host, "InboundHandler")
+    assert hasattr(discord_host, "Transport")
+    assert hasattr(discord_host, "FakeTransport")
+    assert hasattr(discord_host, "is_addressed")
