@@ -61,6 +61,8 @@ Restart persistence becomes a later deferred issue (H).
 
 ## 4. The issues
 
+GitHub issue numbers: **A #51 · B #52 · D #53 · C1 #54 · C2 #55 · E #56 · F #57 · G #58 · H #59.**
+
 ### Phase 1 — structured pass-through
 
 **A. Discord transport adapter + mention addressing**
