@@ -62,6 +62,20 @@ def test_ingest_rejects_structurally_invalid_body():
     assert outcome.reason
 
 
+def test_ingest_rejects_empty_block_body():
+    outcome = ingest(_block(""))
+    assert isinstance(outcome, Rejected)
+    assert "malformed JSON" in outcome.reason
+
+
+def test_ingest_ignores_fence_not_at_line_start():
+    # A fence that does not start its own line is not a Discord code block, so it is not a
+    # structured payload — the inline ``` must not be mistaken for the trust-boundary block.
+    content = f"resolve this inline: {_block(_valid_propose().model_dump_json())}"
+    outcome = ingest(content)
+    assert isinstance(outcome, NoStructuredBlock)
+
+
 def test_ingest_rejects_multiple_blocks():
     body = _valid_propose().model_dump_json()
     content = f"{_block(body)}\nand also\n{_block(body)}"

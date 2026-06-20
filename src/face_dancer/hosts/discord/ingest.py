@@ -15,7 +15,11 @@ from face_dancer.protocol import Message, ProtocolError, validate
 
 BLOCK_TAG = "facedancer"
 
-_BLOCK_RE = re.compile(rf"```{BLOCK_TAG}\s*\n(.*?)```", re.DOTALL)
+# The opening fence must start a line (Discord renders fences only at line start), the info
+# string carries only the tag plus optional trailing spaces/tabs, and the body runs to the next
+# fence. Anchoring to line start keeps a hallucinated/inline ``` from being mistaken for a block
+# — this is the trust boundary phase 3 leans on entirely.
+_BLOCK_RE = re.compile(rf"(?:^|\n)```{BLOCK_TAG}[ \t]*\n(.*?)```", re.DOTALL)
 
 
 @dataclass(frozen=True)
