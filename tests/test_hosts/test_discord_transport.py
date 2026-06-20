@@ -1,6 +1,8 @@
 """Transport boundary for the Discord host (issue #51): fake transport + addressing."""
 
-from face_dancer.hosts.discord.transport import InboundMessage, is_addressed
+import pytest
+
+from face_dancer.hosts.discord.transport import FakeTransport, InboundMessage, is_addressed
 
 
 def _msg(*, mentions: frozenset[str]) -> InboundMessage:
@@ -29,11 +31,6 @@ def test_is_addressed_true_among_several_mentions():
 
 def test_is_addressed_false_with_no_mentions():
     assert is_addressed(_msg(mentions=frozenset()), "char-1") is False
-
-
-import pytest
-
-from face_dancer.hosts.discord.transport import FakeTransport
 
 
 async def test_fake_transport_delivers_inbound_to_subscriber():

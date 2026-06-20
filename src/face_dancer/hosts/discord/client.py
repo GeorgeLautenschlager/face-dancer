@@ -22,15 +22,13 @@ class DiscordTransport:
     channel and ignoring the bot's own messages. Integration-only; not run in CI.
     """
 
-    def __init__(
-        self, client: discord.Client, channel_id: int, bot_user_id: int
-    ) -> None:
+    def __init__(self, client: discord.Client, channel_id: int, bot_user_id: int) -> None:
         self._client = client
         self._channel_id = channel_id
         self._bot_user_id = bot_user_id
         self._handler: InboundHandler | None = None
 
-        @client.event
+        @client.event  # type: ignore[untyped-decorator]
         async def on_message(message: discord.Message) -> None:
             if self._handler is None:
                 return
