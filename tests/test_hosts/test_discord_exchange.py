@@ -63,3 +63,31 @@ def test_close_unknown_raises_keyerror():
     store = ExchangeStore(ttl_seconds=10)
     with pytest.raises(KeyError):
         store.close(UUID(int=99))
+
+
+def test_expire_removes_and_returns_an_idle_exchange():
+    clock = _Clock(0.0)
+    store = ExchangeStore(ttl_seconds=10, now=clock, mint=_minter(UUID(int=1)))
+    exchange = store.open()
+    clock.t = 11.0
+    expired = store.expire()
+    assert [e.delta_id for e in expired] == [exchange.delta_id]
+    assert store.get(exchange.delta_id) is None
+
+
+def test_expire_leaves_a_fresh_exchange():
+    clock = _Clock(0.0)
+    store = ExchangeStore(ttl_seconds=10, now=clock, mint=_minter(UUID(int=1)))
+    exchange = store.open()
+    clock.t = 5.0
+    assert store.expire() == []
+    assert store.get(exchange.delta_id) is not None
+
+
+def test_expire_strict_boundary_at_ttl_is_not_expired():
+    clock = _Clock(0.0)
+    store = ExchangeStore(ttl_seconds=10, now=clock, mint=_minter(UUID(int=1)))
+    exchange = store.open()
+    clock.t = 10.0  # idle == ttl is NOT expired (strict >)
+    assert store.expire() == []
+    assert store.get(exchange.delta_id) is not None
