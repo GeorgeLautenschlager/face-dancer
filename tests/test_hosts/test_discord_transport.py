@@ -84,3 +84,11 @@ def test_public_exports_available_from_package():
     assert hasattr(discord_host, "Transport")
     assert hasattr(discord_host, "FakeTransport")
     assert hasattr(discord_host, "is_addressed")
+
+
+def test_discord_transport_importable_without_discord_installed():
+    # The package and the real-client symbol import even when discord.py is absent;
+    # discord is referenced only via TYPE_CHECKING and the caller-supplied client.
+    from face_dancer.hosts.discord import DiscordTransport
+
+    assert isinstance(DiscordTransport, type)

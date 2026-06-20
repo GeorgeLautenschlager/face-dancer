@@ -1,5 +1,6 @@
 """The Discord host: a concrete instance of the Session/Host seam over a real channel."""
 
+from face_dancer.hosts.discord.client import DiscordTransport
 from face_dancer.hosts.discord.transport import (
     FakeTransport,
     InboundHandler,
@@ -9,6 +10,7 @@ from face_dancer.hosts.discord.transport import (
 )
 
 __all__ = [
+    "DiscordTransport",
     "FakeTransport",
     "InboundHandler",
     "InboundMessage",
