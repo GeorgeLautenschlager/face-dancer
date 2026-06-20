@@ -1,0 +1,51 @@
+"""In-flight exchange store for the Discord host (issue #54): minting, correlation, expiry."""
+
+from collections.abc import Callable
+from uuid import UUID
+
+import pytest
+
+from face_dancer.hosts.discord.exchange import ExchangeStore
+
+
+class _Clock:
+    """A controllable monotonic clock for deterministic expiry tests."""
+
+    def __init__(self, t: float = 0.0) -> None:
+        self.t = t
+
+    def __call__(self) -> float:
+        return self.t
+
+
+def _minter(*ids: UUID) -> Callable[[], UUID]:
+    """A deterministic mint() that yields the given ids in order."""
+    iterator = iter(ids)
+    return lambda: next(iterator)
+
+
+def test_open_registers_a_retrievable_exchange():
+    store = ExchangeStore(ttl_seconds=10, now=_Clock(0.0), mint=_minter(UUID(int=1)))
+    exchange = store.open()
+    assert exchange.delta_id == UUID(int=1)
+    assert exchange.created_at == 0.0
+    assert exchange.last_activity == 0.0
+    assert store.get(UUID(int=1)) == exchange
+
+
+def test_two_opens_are_distinct_and_both_live():
+    store = ExchangeStore(ttl_seconds=10, now=_Clock(0.0), mint=_minter(UUID(int=1), UUID(int=2)))
+    first = store.open()
+    second = store.open()
+    assert first.delta_id != second.delta_id
+    assert len(store) == 2
+
+
+def test_get_unknown_returns_none():
+    store = ExchangeStore(ttl_seconds=10)
+    assert store.get(UUID(int=99)) is None
+
+
+def test_injected_mint_is_used():
+    store = ExchangeStore(ttl_seconds=10, now=_Clock(0.0), mint=_minter(UUID(int=42)))
+    assert store.open().delta_id == UUID(int=42)
