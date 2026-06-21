@@ -122,3 +122,11 @@ def test_closed_exchange_is_treated_as_unknown():
     store.close(delta_id)
     action = _classify(_block(_apply(delta_id)), addressed=True, store=store)
     assert isinstance(action, ReplyError)
+
+
+def test_router_public_exports_available_from_package():
+    from face_dancer.hosts import discord as discord_host
+
+    names = ("classify", "StartExchange", "DeliverToExchange", "ReplyError", "Ignore", "Action")
+    for name in names:
+        assert hasattr(discord_host, name)
