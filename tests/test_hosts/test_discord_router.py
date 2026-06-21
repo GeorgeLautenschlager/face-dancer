@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 
 from face_dancer.hosts.discord.exchange import ExchangeStore
 from face_dancer.hosts.discord.router import (
+    Action,
     DeliverToExchange,
     Ignore,
     ReplyError,
@@ -51,7 +52,7 @@ def _store_with_open(delta_id: UUID) -> ExchangeStore:
     return store
 
 
-def _classify(content, *, addressed, store=None):
+def _classify(content: str, *, addressed: bool, store: ExchangeStore | None = None) -> Action:
     store = store if store is not None else ExchangeStore(ttl_seconds=100)
     return classify(_inbound(content, addressed=addressed), store=store, character_id=CHAR)
 
@@ -99,9 +100,11 @@ def test_correlated_non_propose_delivers_when_addressed():
 def test_correlated_non_propose_delivers_even_when_unaddressed():
     delta_id = UUID(int=1)
     store = _store_with_open(delta_id)
-    action = _classify(_block(_apply(delta_id)), addressed=False, store=store)
+    apply_msg = _apply(delta_id)
+    action = _classify(_block(apply_msg), addressed=False, store=store)
     assert isinstance(action, DeliverToExchange)
     assert action.delta_id == delta_id
+    assert action.message == apply_msg
 
 
 def test_addressed_apply_with_unknown_exchange_replies_error():
@@ -122,6 +125,14 @@ def test_closed_exchange_is_treated_as_unknown():
     store.close(delta_id)
     action = _classify(_block(_apply(delta_id)), addressed=True, store=store)
     assert isinstance(action, ReplyError)
+
+
+def test_closed_exchange_unaddressed_is_ignored():
+    delta_id = UUID(int=1)
+    store = _store_with_open(delta_id)
+    store.close(delta_id)
+    action = _classify(_block(_apply(delta_id)), addressed=False, store=store)
+    assert isinstance(action, Ignore)
 
 
 def test_router_public_exports_available_from_package():

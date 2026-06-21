@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from face_dancer.hosts.discord.exchange import ExchangeStore
-from face_dancer.hosts.discord.ingest import Admitted, NoStructuredBlock, Rejected, ingest
+from face_dancer.hosts.discord.ingest import NoStructuredBlock, Rejected, ingest
 from face_dancer.hosts.discord.transport import InboundMessage, is_addressed
 from face_dancer.protocol import Message, ProposeDelta
 
@@ -58,13 +58,13 @@ def classify(message: InboundMessage, *, store: ExchangeStore, character_id: str
     if isinstance(outcome, Rejected):
         return ReplyError(outcome.reason) if addressed else Ignore()
 
-    # outcome is Admitted from here.
-    assert isinstance(outcome, Admitted)
+    # outcome is Admitted here (the other two IngestOutcome variants returned above).
     admitted = outcome.message
     if isinstance(admitted, ProposeDelta):
         return StartExchange(admitted) if addressed else Ignore()
 
-    # A non-propose message must correlate to a live exchange by its correlation_id.
+    # A non-propose message correlates to a live exchange by its correlation_id
+    # (every Message subtype inherits Envelope.correlation_id).
     exchange = store.get(admitted.correlation_id)
     if exchange is not None:
         return DeliverToExchange(exchange.delta_id, admitted)
