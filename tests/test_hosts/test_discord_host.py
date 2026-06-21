@@ -9,7 +9,7 @@ from face_dancer.hosts.discord.exchange import ExchangeStore
 from face_dancer.hosts.discord.host import DiscordHost
 from face_dancer.hosts.discord.transport import FakeTransport, InboundMessage
 from face_dancer.membrane import NullModelGateway
-from face_dancer.protocol import ApplyDelta, Delta, EffectOp, ProposeDelta, RequestRoll
+from face_dancer.protocol import ApplyDelta, Delta, EffectOp, ProposeDelta, RequestRoll, RollResult
 from face_dancer.rider import Clause, Rider, RiderEffect, Trigger
 from face_dancer.sheet import Sheet
 from face_dancer.state import DynamicState
@@ -137,6 +137,31 @@ async def test_full_reactive_round_trip_over_discord():
     await _until(lambda: store.get(DELTA) is None)  # the exchange closes on completion
 
     assert bundle.state.hp == 15  # 20 - 5, proving the interleaved round-trip applied correctly
+
+
+async def test_dispatch_posts_error_when_the_dm_replies_with_the_wrong_type():
+    transport = FakeTransport()
+    store = ExchangeStore(ttl_seconds=60, mint=lambda: DELTA)
+    host = _host(transport, store=store, rng=random.Random(0))
+    host.start()
+
+    fire = ProposeDelta(
+        correlation_id=uuid4(),
+        delta=Delta(
+            op=EffectOp.REDUCE,
+            tags=frozenset({"fire"}),
+            payload={"target": "hp", "amount": 10},
+        ),
+    )
+    await transport.deliver(_inbound(_block(fire), addressed=True))
+    await _until(lambda: len(transport.sent) >= 1)  # the contest is posted
+
+    # The DM replies with a roll_result (neither request_roll nor apply_delta) -> SessionError.
+    bad = RollResult(correlation_id=DELTA, natural=10, modifier=0, total=10)
+    await transport.deliver(_inbound(_block(bad), addressed=False))
+    await _until(lambda: store.get(DELTA) is None)  # the exchange closes after the error
+
+    assert any("could not be resolved" in sent for sent in transport.sent)
 
 
 def test_async_shell_exports_available_from_package():

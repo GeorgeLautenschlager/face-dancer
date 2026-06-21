@@ -35,7 +35,7 @@ class ExchangeChannel(Protocol):
 
     def post(self, text: str) -> None: ...
 
-    def await_reply(self, timeout: float) -> Message: ...
+    def await_reply(self, timeout: float) -> Message: ...  # raises ExchangeAbandoned on timeout
 
 
 class DiscordSession:

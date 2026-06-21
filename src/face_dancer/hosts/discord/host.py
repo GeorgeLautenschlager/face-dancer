@@ -28,7 +28,7 @@ from face_dancer.hosts.discord.waiters import Waiters
 from face_dancer.hosts.harness import build_loop
 from face_dancer.membrane import ModelGateway
 from face_dancer.protocol import Message, ProposeDelta
-from face_dancer.resolution import ResolutionLoop
+from face_dancer.resolution import ApplyError, ResolutionError, ResolutionLoop
 
 
 class _LoopChannel:
@@ -86,7 +86,10 @@ class DiscordHost:
         self._tasks: set[asyncio.Task[None]] = set()
 
     def start(self) -> None:
-        """Capture the running event loop and subscribe to the transport."""
+        """Capture the running event loop and subscribe to the transport.
+
+        Must be called from within a running event loop (inside an async function).
+        """
         self._loop = asyncio.get_running_loop()
         self._transport.subscribe(self._handle_inbound)
 
@@ -123,6 +126,8 @@ class DiscordHost:
             await self._transport.send(f"Exchange {delta_id} expired (no response).")
         except SessionError as exc:
             await self._transport.send(f"Exchange {delta_id} could not be resolved: {exc}")
+        except (ResolutionError, ApplyError) as exc:
+            await self._transport.send(f"Exchange {delta_id} could not be applied: {exc}")
         finally:
             if self._store.get(delta_id) is not None:
                 self._store.close(delta_id)
