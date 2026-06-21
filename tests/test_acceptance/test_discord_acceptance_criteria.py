@@ -217,3 +217,36 @@ async def test_p1_03_minted_delta_id_reassembles_interleaved_exchange() -> None:
     await transport.deliver(_inbound(_block(_apply(DELTA, amount=5)), addressed=False))
     await _until(lambda: store.get(DELTA) is None)
     assert bundle.state.hp == 15
+
+
+# --- P1-#4: a full reactive round-trip completes over Discord, model-free. ---
+
+
+async def test_p1_04_full_reactive_round_trip_model_free() -> None:
+    """propose -> contest -> roll request -> roll result -> apply -> state updated, driven entirely
+    by structured human messages, with no model call anywhere in the round-trip."""
+    transport = FakeTransport()
+    bundle = _caster_bundle()
+    store = ExchangeStore(ttl_seconds=60, mint=lambda: DELTA)
+    host = _make_host(transport, bundle, store=store, rng=random.Random(0))
+    host.start()
+
+    with assert_no_model_calls():
+        # propose -> the character auto-contests
+        await transport.deliver(_inbound(_block(_propose_fire(amount=10)), addressed=True))
+        await _until(lambda: len(transport.sent) >= 1)
+        assert "saving throw" in transport.sent[0]
+
+        # roll request -> the character rolls and reports the result
+        await transport.deliver(
+            _inbound(_block(RequestRoll(correlation_id=DELTA, kind="dexterity_save", dc=15)),
+                     addressed=False)
+        )
+        await _until(lambda: len(transport.sent) >= 2)
+        assert "rolls 16 (natural 13 + 3)" in transport.sent[1]
+
+        # apply -> the character updates its own state
+        await transport.deliver(_inbound(_block(_apply(DELTA, amount=5)), addressed=False))
+        await _until(lambda: store.get(DELTA) is None)
+
+    assert bundle.state.hp == 15  # 20 - 5, the interleaved round-trip applied correctly
