@@ -116,9 +116,7 @@ class DiscordHost:
             loop=self._loop,
             waiters=self._waiters,
         )
-        session = DiscordSession(
-            channel=channel, speaker=self._bundle.name, timeout=self._timeout
-        )
+        session = DiscordSession(channel=channel, speaker=self._bundle.name, timeout=self._timeout)
         try:
             await asyncio.to_thread(self._resolver.resolve_inbound, propose, session)
         except ExchangeAbandoned:

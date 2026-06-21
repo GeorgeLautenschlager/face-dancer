@@ -137,3 +137,18 @@ async def test_full_reactive_round_trip_over_discord():
     await _until(lambda: store.get(DELTA) is None)  # the exchange closes on completion
 
     assert bundle.state.hp == 15  # 20 - 5, proving the interleaved round-trip applied correctly
+
+
+def test_async_shell_exports_available_from_package():
+    from face_dancer.hosts import discord as discord_host
+
+    names = (
+        "DiscordHost",
+        "DiscordSession",
+        "ExchangeChannel",
+        "SessionError",
+        "ExchangeAbandoned",
+        "Waiters",
+    )
+    for name in names:
+        assert hasattr(discord_host, name)
