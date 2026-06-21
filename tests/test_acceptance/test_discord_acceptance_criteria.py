@@ -250,3 +250,20 @@ async def test_p1_04_full_reactive_round_trip_model_free() -> None:
         await _until(lambda: store.get(DELTA) is None)
 
     assert bundle.state.hp == 15  # 20 - 5, the interleaved round-trip applied correctly
+
+
+# --- P1-#5: an apply_delta bearing an unknown / never-proposed delta_id is rejected. ---
+
+
+async def test_p1_05_apply_unknown_delta_id_rejected() -> None:
+    """An inbound apply_delta whose delta_id was never minted/proposed is rejected with a notice
+    and is not applied to state."""
+    transport = FakeTransport()
+    bundle = _caster_bundle()
+    host = _make_host(transport, bundle)
+    host.start()
+
+    await transport.deliver(_inbound(_block(_apply(uuid4(), amount=5)), addressed=True))
+
+    assert any("unknown or expired exchange" in sent for sent in transport.sent)
+    assert bundle.state.hp == 20  # nothing applied
