@@ -110,7 +110,7 @@ def _apply(correlation_id: object, *, amount: int = 5) -> ApplyDelta:
         correlation_id=correlation_id,
         delta=Delta(
             op=EffectOp.REDUCE,
-            tags=frozenset({"fire"}),
+            tags=frozenset({"fire"}),  # unused on apply; the host correlates by id, not tags
             payload={"target": "hp", "amount": amount},
         ),
     )
@@ -292,7 +292,7 @@ async def _run_caster_turn(transport: FakeTransport, bundle: Bundle, store: Exch
 
 
 async def _run_marine_turn(transport: FakeTransport, bundle: Bundle, store: ExchangeStore) -> None:
-    """Marine turn: propose psychic -> contest (negate) -> DM applies 0 directly. Ends at hp 20."""
+    """Marine turn: propose psychic -> contest (negate) -> DM applies 0 (no roll). Ends at hp 20."""
     host = _make_host(transport, bundle, store=store)
     host.start()
     propose = ProposeDelta(
@@ -305,7 +305,8 @@ async def _run_marine_turn(transport: FakeTransport, bundle: Bundle, store: Exch
     )
     await transport.deliver(_inbound(_block(propose), addressed=True))
     await _until(lambda: len(transport.sent) >= 1)
-    # The DM honors the negation by applying zero damage, directly after the contest (no roll).
+    # The DM honors the negation by applying zero damage through the same correlated apply
+    # path (same delta_id, no roll) — not a side channel.
     await transport.deliver(
         _inbound(
             _block(
@@ -345,7 +346,9 @@ async def test_host_agnostic_one_host_two_characters() -> None:
     assert "Adeptus Astartes" in marine_transport.sent[0]
     assert "negates it" in marine_transport.sent[0]
 
-    # Rule-appropriate, distinct outcomes — driven by the bundle, not by host-side rules.
+    # Rule-appropriate, distinct outcomes — driven by the bundle, not by host-side rules. Each
+    # turn's completion is proven by its store-closed wait above (the apply ran end to end); the
+    # hp values are the rule-appropriate contrast, not the completion signal.
     assert caster.state.hp == 15
     assert marine.state.hp == 20
 
