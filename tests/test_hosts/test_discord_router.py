@@ -84,3 +84,41 @@ def test_addressed_malformed_block_replies_error():
 def test_unaddressed_malformed_block_is_ignored():
     action = _classify("```facedancer\n{not json\n```", addressed=False)
     assert isinstance(action, Ignore)
+
+
+def test_correlated_non_propose_delivers_when_addressed():
+    delta_id = UUID(int=1)
+    store = _store_with_open(delta_id)
+    apply_msg = _apply(delta_id)
+    action = _classify(_block(apply_msg), addressed=True, store=store)
+    assert isinstance(action, DeliverToExchange)
+    assert action.delta_id == delta_id
+    assert action.message == apply_msg
+
+
+def test_correlated_non_propose_delivers_even_when_unaddressed():
+    delta_id = UUID(int=1)
+    store = _store_with_open(delta_id)
+    action = _classify(_block(_apply(delta_id)), addressed=False, store=store)
+    assert isinstance(action, DeliverToExchange)
+    assert action.delta_id == delta_id
+
+
+def test_addressed_apply_with_unknown_exchange_replies_error():
+    unknown = UUID(int=99)
+    action = _classify(_block(_apply(unknown)), addressed=True)
+    assert isinstance(action, ReplyError)
+    assert str(unknown) in action.reason
+
+
+def test_unaddressed_apply_with_unknown_exchange_is_ignored():
+    action = _classify(_block(_apply(UUID(int=99))), addressed=False)
+    assert isinstance(action, Ignore)
+
+
+def test_closed_exchange_is_treated_as_unknown():
+    delta_id = UUID(int=1)
+    store = _store_with_open(delta_id)
+    store.close(delta_id)
+    action = _classify(_block(_apply(delta_id)), addressed=True, store=store)
+    assert isinstance(action, ReplyError)
