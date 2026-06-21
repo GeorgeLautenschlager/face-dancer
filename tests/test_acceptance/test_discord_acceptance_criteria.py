@@ -207,8 +207,9 @@ async def test_p1_03_minted_delta_id_reassembles_interleaved_exchange() -> None:
 
     # 3. The correlated roll request (carrying DELTA) reassembles to the right exchange.
     await transport.deliver(
-        _inbound(_block(RequestRoll(correlation_id=DELTA, kind="dexterity_save", dc=15)),
-                 addressed=False)
+        _inbound(
+            _block(RequestRoll(correlation_id=DELTA, kind="dexterity_save", dc=15)), addressed=False
+        )
     )
     await _until(lambda: len(transport.sent) >= 2)
     assert "rolls 16 (natural 13 + 3)" in transport.sent[1]
@@ -239,8 +240,10 @@ async def test_p1_04_full_reactive_round_trip_model_free() -> None:
 
         # roll request -> the character rolls and reports the result
         await transport.deliver(
-            _inbound(_block(RequestRoll(correlation_id=DELTA, kind="dexterity_save", dc=15)),
-                     addressed=False)
+            _inbound(
+                _block(RequestRoll(correlation_id=DELTA, kind="dexterity_save", dc=15)),
+                addressed=False,
+            )
         )
         await _until(lambda: len(transport.sent) >= 2)
         assert "rolls 16 (natural 13 + 3)" in transport.sent[1]
@@ -279,8 +282,9 @@ async def _run_caster_turn(transport: FakeTransport, bundle: Bundle, store: Exch
     await transport.deliver(_inbound(_block(_propose_fire(amount=10)), addressed=True))
     await _until(lambda: len(transport.sent) >= 1)
     await transport.deliver(
-        _inbound(_block(RequestRoll(correlation_id=DELTA, kind="dexterity_save", dc=15)),
-                 addressed=False)
+        _inbound(
+            _block(RequestRoll(correlation_id=DELTA, kind="dexterity_save", dc=15)), addressed=False
+        )
     )
     await _until(lambda: len(transport.sent) >= 2)
     await transport.deliver(_inbound(_block(_apply(DELTA, amount=5)), addressed=False))
@@ -321,15 +325,20 @@ async def _run_marine_turn(transport: FakeTransport, bundle: Bundle, store: Exch
 
 
 async def test_host_agnostic_one_host_two_characters() -> None:
-    """The identical host wiring (_make_host) serves a 5e caster and a non-5e marine; each surfaces
-    its own distinct claim and reaches its own rule-appropriate state — the host does no rules work."""
+    """The identical host wiring (_make_host) serves a 5e caster and a non-5e marine; each
+    surfaces its own distinct claim and reaches its own rule-appropriate state — the host does
+    no rules work."""
     caster_transport = FakeTransport()
     caster = _caster_bundle()
-    await _run_caster_turn(caster_transport, caster, ExchangeStore(ttl_seconds=60, mint=lambda: DELTA))
+    await _run_caster_turn(
+        caster_transport, caster, ExchangeStore(ttl_seconds=60, mint=lambda: DELTA)
+    )
 
     marine_transport = FakeTransport()
     marine = _marine_bundle()
-    await _run_marine_turn(marine_transport, marine, ExchangeStore(ttl_seconds=60, mint=lambda: DELTA))
+    await _run_marine_turn(
+        marine_transport, marine, ExchangeStore(ttl_seconds=60, mint=lambda: DELTA)
+    )
 
     # Each character surfaced its OWN claim through the same host code.
     assert "saving throw" in caster_transport.sent[0]
