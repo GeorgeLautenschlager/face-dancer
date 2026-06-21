@@ -164,3 +164,22 @@ async def test_p1_01_malformed_structured_payload_rejected() -> None:
         assert transport.sent[0].strip() != ""
         assert bundle.state.hp == 20
         assert bundle.state.resources == {"potion": 3}
+
+
+# --- P1-#2: a valid propose matching a mechanical rider auto-contests as prose, no model call. ---
+
+
+async def test_p1_02_valid_propose_auto_contests_as_prose_no_model() -> None:
+    """A valid inbound propose whose tags match a mechanical rider causes the character to
+    auto-contest, rendered as readable channel prose, with no model call."""
+    transport = FakeTransport()
+    bundle = _caster_bundle()
+    host = _make_host(transport, bundle, rng=random.Random(0))
+    host.start()
+
+    with assert_no_model_calls():
+        await transport.deliver(_inbound(_block(_propose_fire(amount=10)), addressed=True))
+        await _until(lambda: len(transport.sent) >= 1)
+
+    # The contest surfaced the character's claim as prose (the renderer's saving-throw phrasing).
+    assert "saving throw" in transport.sent[0]
