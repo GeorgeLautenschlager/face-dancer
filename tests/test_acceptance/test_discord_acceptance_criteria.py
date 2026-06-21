@@ -339,3 +339,26 @@ async def test_host_agnostic_one_host_two_characters() -> None:
     # Rule-appropriate, distinct outcomes — driven by the bundle, not by host-side rules.
     assert caster.state.hp == 15
     assert marine.state.hp == 20
+
+
+# --- Explicit invocation: the character acts only when addressed; chatter does not trigger it. ---
+
+
+async def test_explicit_invocation_ignores_unaddressed_chatter() -> None:
+    """Unaddressed plain chatter and an unaddressed structured propose both leave the character
+    silent; an addressed propose is the positive control proving the test is not vacuous."""
+    transport = FakeTransport()
+    bundle = _caster_bundle()
+    host = _make_host(transport, bundle, rng=random.Random(0))
+    host.start()
+
+    # Unaddressed prose: ignored.
+    await transport.deliver(_inbound("just chatting in the channel", addressed=False))
+    # Unaddressed structured propose: also ignored (a new exchange requires a mention).
+    await transport.deliver(_inbound(_block(_propose_fire(amount=10)), addressed=False))
+    assert transport.sent == []
+
+    # Positive control: an addressed propose DOES trigger the character.
+    await transport.deliver(_inbound(_block(_propose_fire(amount=10)), addressed=True))
+    await _until(lambda: len(transport.sent) >= 1)
+    assert "saving throw" in transport.sent[0]
