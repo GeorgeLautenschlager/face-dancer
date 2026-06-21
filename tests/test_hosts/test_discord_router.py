@@ -73,3 +73,14 @@ def test_addressed_propose_starts_an_exchange():
 
 def test_unaddressed_propose_is_ignored():
     assert isinstance(_classify(_block(_propose()), addressed=False), Ignore)
+
+
+def test_addressed_malformed_block_replies_error():
+    action = _classify("```facedancer\n{not json\n```", addressed=True)
+    assert isinstance(action, ReplyError)
+    assert action.reason  # non-empty, human-readable
+
+
+def test_unaddressed_malformed_block_is_ignored():
+    action = _classify("```facedancer\n{not json\n```", addressed=False)
+    assert isinstance(action, Ignore)
