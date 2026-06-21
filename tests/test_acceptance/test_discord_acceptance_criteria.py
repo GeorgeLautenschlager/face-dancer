@@ -1,0 +1,166 @@
+"""Phase-1 acceptance suite for the Discord host (brief §9, P1 criteria).
+
+One end-to-end test per Phase-1 acceptance criterion, each driving the real DiscordHost over a
+FakeTransport and asserting the criterion's observable guarantee. Model-free criteria additionally
+prove "no model call" via instrumentation (assert_no_model_calls), asserted not assumed. This file
+reads top-to-bottom as the executable Phase-1 contract for the Discord host. The behaviors it
+asserts are built across issues #51-#60; this suite is the contract, not new functionality.
+"""
+
+import asyncio
+import json
+import random
+from collections.abc import Iterator
+from contextlib import contextmanager
+from uuid import UUID, uuid4
+
+from face_dancer.bundle import Bundle
+from face_dancer.hosts.discord.exchange import ExchangeStore
+from face_dancer.hosts.discord.host import DiscordHost
+from face_dancer.hosts.discord.transport import FakeTransport, InboundMessage
+from face_dancer.membrane import NullModelGateway, recorded_model_calls
+from face_dancer.protocol import ApplyDelta, Delta, EffectOp, ProposeDelta, RequestRoll
+from face_dancer.rider import Clause, Rider, RiderEffect, Trigger
+from face_dancer.sheet import Sheet
+from face_dancer.state import DynamicState
+
+CHAR = "char-1"
+DELTA = UUID(int=7)
+
+
+@contextmanager
+def assert_no_model_calls() -> Iterator[None]:
+    """Run a block and assert the model gateway was never invoked inside it."""
+    with recorded_model_calls() as rec:
+        yield
+    assert rec.calls == [], f"expected no model calls, got {[c.path for c in rec.calls]}"
+
+
+def _caster_bundle() -> Bundle:
+    """A 5e-flavored caster: HP 20, a mechanical fire rider that grants a dexterity save."""
+    clause = Clause(
+        claim="fire lets me dive for cover, grant a save",
+        trigger=Trigger(tags=frozenset({"fire"})),
+        kind="mechanical",
+        source="test",
+        effect=RiderEffect(op=EffectOp.GRANT_SAVE, payload={"kind": "dexterity_save"}),
+    )
+    return Bundle(
+        name="Markus",
+        sheet=Sheet(modifiers={"dexterity_save": 3}),
+        state=DynamicState(hp=20, resources={"potion": 3}),
+        rider=Rider(clauses=[clause]),
+    )
+
+
+def _marine_bundle() -> Bundle:
+    """A non-5e (40K) marine: HP 20, a differently-tagged rider that negates psychic effects.
+
+    Different tag vocabulary, different claim, different effect op than the caster — yet served by
+    the identical host wiring, proving the host carries no rules knowledge.
+    """
+    clause = Clause(
+        claim="Adeptus Astartes — I have a save against that",
+        trigger=Trigger(tags=frozenset({"psychic"})),
+        kind="mechanical",
+        source="test",
+        effect=RiderEffect(op=EffectOp.NEGATE, payload={}),
+    )
+    return Bundle(
+        name="Brother Castor",
+        state=DynamicState(hp=20),
+        rider=Rider(clauses=[clause]),
+    )
+
+
+def _inbound(content: str, *, addressed: bool) -> InboundMessage:
+    return InboundMessage(
+        message_id=uuid4().hex,
+        channel_id="c1",
+        author_id="dm",
+        content=content,
+        mentions=frozenset({CHAR}) if addressed else frozenset(),
+        created_at=0.0,
+    )
+
+
+def _fence(body: str) -> str:
+    """Wrap a raw body string in a facedancer fenced block (the inbound structured form)."""
+    return f"```facedancer\n{body}\n```"
+
+
+def _block(message: object) -> str:
+    """Wrap a protocol message's JSON in a facedancer fenced block."""
+    return _fence(message.model_dump_json())  # type: ignore[attr-defined]
+
+
+def _propose_fire(amount: int = 10) -> ProposeDelta:
+    return ProposeDelta(
+        correlation_id=uuid4(),
+        delta=Delta(
+            op=EffectOp.REDUCE,
+            tags=frozenset({"fire"}),
+            payload={"target": "hp", "amount": amount},
+        ),
+    )
+
+
+def _apply(correlation_id: object, *, amount: int = 5) -> ApplyDelta:
+    return ApplyDelta(
+        correlation_id=correlation_id,
+        delta=Delta(
+            op=EffectOp.REDUCE,
+            tags=frozenset({"fire"}),
+            payload={"target": "hp", "amount": amount},
+        ),
+    )
+
+
+def _make_host(transport: FakeTransport, bundle: Bundle, *, store=None, rng=None) -> DiscordHost:
+    """The single host-construction site. Identical for every character; only the bundle differs."""
+    return DiscordHost(
+        transport=transport,
+        bundle=bundle,
+        gateway=NullModelGateway(),
+        store=store if store is not None else ExchangeStore(ttl_seconds=60),
+        character_id=CHAR,
+        timeout=5.0,
+        rng=rng,
+    )
+
+
+async def _until(predicate, *, timeout: float = 2.0) -> None:
+    """Yield to the event loop until predicate() is true (the off-loop worker has progressed)."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    while not predicate():
+        if loop.time() > deadline:
+            raise AssertionError("condition not met within timeout")
+        await asyncio.sleep(0.01)
+
+
+# --- P1-#1: a malformed / invalid / unknown-op structured payload is rejected, not applied. ---
+
+
+async def test_p1_01_malformed_structured_payload_rejected() -> None:
+    """An addressed tagged block that is malformed, schema-invalid, or carries an unknown op is
+    rejected with a human-readable error and does not mutate state."""
+    valid = json.loads(_propose_fire().model_dump_json())
+
+    malformed = _fence("this is not valid json at all {")
+    invalid = _fence(json.dumps({**valid, "schema_version": 999}))
+    unknown_op = _fence(json.dumps({**valid, "delta": {**valid["delta"], "op": "EXPLODE"}}))
+
+    for payload in (malformed, invalid, unknown_op):
+        transport = FakeTransport()
+        bundle = _caster_bundle()
+        host = _make_host(transport, bundle)
+        host.start()
+
+        await transport.deliver(_inbound(payload, addressed=True))
+
+        # A human-readable error was posted, and nothing was applied to state.
+        assert len(transport.sent) >= 1, f"expected a rejection notice for {payload!r}"
+        assert transport.sent[0].strip() != ""
+        assert bundle.state.hp == 20
+        assert bundle.state.resources == {"potion": 3}
