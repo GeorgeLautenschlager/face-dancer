@@ -46,7 +46,10 @@ class RunnerConfig:
 
 def main() -> None:
     """Build the discord client and run it. Blocks until the process is stopped."""
+    config = RunnerConfig.from_env()
+
+    # Imported only after config validates, so a misconfigured deploy reports the missing
+    # variable instead of an unrelated ImportError if the [discord] extra is absent.
     from face_dancer.hosts.discord.app import FaceDancerClient
 
-    config = RunnerConfig.from_env()
     FaceDancerClient(config).run(config.token)

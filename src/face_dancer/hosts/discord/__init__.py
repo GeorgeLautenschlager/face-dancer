@@ -20,6 +20,7 @@ from face_dancer.hosts.discord.router import (
     StartExchange,
     classify,
 )
+from face_dancer.hosts.discord.run import RunnerConfig, main
 from face_dancer.hosts.discord.session import (
     DiscordSession,
     ExchangeAbandoned,
@@ -55,6 +56,7 @@ __all__ = [
     "NoStructuredBlock",
     "Rejected",
     "ReplyError",
+    "RunnerConfig",
     "SessionError",
     "StartExchange",
     "Transport",
@@ -62,5 +64,6 @@ __all__ = [
     "classify",
     "ingest",
     "is_addressed",
+    "main",
     "render",
 ]

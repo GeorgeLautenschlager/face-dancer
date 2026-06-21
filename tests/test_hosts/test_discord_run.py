@@ -73,3 +73,11 @@ def test_from_env_non_integer_channel_id(monkeypatch):
     monkeypatch.setenv("FACE_DANCER_DISCORD_CHANNEL_ID", "notanint")
     with pytest.raises(RuntimeError, match="FACE_DANCER_DISCORD_CHANNEL_ID"):
         RunnerConfig.from_env()
+
+
+def test_package_exports_runner_symbols_without_discord():
+    # Importing the package must not require discord.py (CI omits the [discord] extra).
+    import face_dancer.hosts.discord as discord_pkg
+
+    assert hasattr(discord_pkg, "RunnerConfig")
+    assert hasattr(discord_pkg, "main")
