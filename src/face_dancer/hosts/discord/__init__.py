@@ -11,6 +11,14 @@ from face_dancer.hosts.discord.ingest import (
     ingest,
 )
 from face_dancer.hosts.discord.renderer import render
+from face_dancer.hosts.discord.router import (
+    Action,
+    DeliverToExchange,
+    Ignore,
+    ReplyError,
+    StartExchange,
+    classify,
+)
 from face_dancer.hosts.discord.transport import (
     FakeTransport,
     InboundHandler,
@@ -20,18 +28,24 @@ from face_dancer.hosts.discord.transport import (
 )
 
 __all__ = [
-    "BLOCK_TAG",
+    "Action",
     "Admitted",
+    "BLOCK_TAG",
+    "DeliverToExchange",
     "DiscordTransport",
     "Exchange",
     "ExchangeStore",
     "FakeTransport",
+    "Ignore",
     "InboundHandler",
     "InboundMessage",
     "IngestOutcome",
     "NoStructuredBlock",
     "Rejected",
+    "ReplyError",
+    "StartExchange",
     "Transport",
+    "classify",
     "ingest",
     "is_addressed",
     "render",
