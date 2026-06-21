@@ -267,3 +267,75 @@ async def test_p1_05_apply_unknown_delta_id_rejected() -> None:
 
     assert any("unknown or expired exchange" in sent for sent in transport.sent)
     assert bundle.state.hp == 20  # nothing applied
+
+
+# --- Host-agnostic: the same host serves a 5e and a non-5e character with no host-side change. ---
+
+
+async def _run_caster_turn(transport: FakeTransport, bundle: Bundle, store: ExchangeStore) -> None:
+    """Caster turn: propose fire -> contest (save) -> roll -> apply 5 (half). Ends at hp 15."""
+    host = _make_host(transport, bundle, store=store, rng=random.Random(0))
+    host.start()
+    await transport.deliver(_inbound(_block(_propose_fire(amount=10)), addressed=True))
+    await _until(lambda: len(transport.sent) >= 1)
+    await transport.deliver(
+        _inbound(_block(RequestRoll(correlation_id=DELTA, kind="dexterity_save", dc=15)),
+                 addressed=False)
+    )
+    await _until(lambda: len(transport.sent) >= 2)
+    await transport.deliver(_inbound(_block(_apply(DELTA, amount=5)), addressed=False))
+    await _until(lambda: store.get(DELTA) is None)
+
+
+async def _run_marine_turn(transport: FakeTransport, bundle: Bundle, store: ExchangeStore) -> None:
+    """Marine turn: propose psychic -> contest (negate) -> DM applies 0 directly. Ends at hp 20."""
+    host = _make_host(transport, bundle, store=store)
+    host.start()
+    propose = ProposeDelta(
+        correlation_id=uuid4(),
+        delta=Delta(
+            op=EffectOp.REDUCE,
+            tags=frozenset({"psychic"}),
+            payload={"target": "hp", "amount": 8},
+        ),
+    )
+    await transport.deliver(_inbound(_block(propose), addressed=True))
+    await _until(lambda: len(transport.sent) >= 1)
+    # The DM honors the negation by applying zero damage, directly after the contest (no roll).
+    await transport.deliver(
+        _inbound(
+            _block(
+                ApplyDelta(
+                    correlation_id=DELTA,
+                    delta=Delta(
+                        op=EffectOp.REDUCE,
+                        tags=frozenset({"psychic"}),
+                        payload={"target": "hp", "amount": 0},
+                    ),
+                )
+            ),
+            addressed=False,
+        )
+    )
+    await _until(lambda: store.get(DELTA) is None)
+
+
+async def test_host_agnostic_one_host_two_characters() -> None:
+    """The identical host wiring (_make_host) serves a 5e caster and a non-5e marine; each surfaces
+    its own distinct claim and reaches its own rule-appropriate state — the host does no rules work."""
+    caster_transport = FakeTransport()
+    caster = _caster_bundle()
+    await _run_caster_turn(caster_transport, caster, ExchangeStore(ttl_seconds=60, mint=lambda: DELTA))
+
+    marine_transport = FakeTransport()
+    marine = _marine_bundle()
+    await _run_marine_turn(marine_transport, marine, ExchangeStore(ttl_seconds=60, mint=lambda: DELTA))
+
+    # Each character surfaced its OWN claim through the same host code.
+    assert "saving throw" in caster_transport.sent[0]
+    assert "Adeptus Astartes" in marine_transport.sent[0]
+    assert "negates it" in marine_transport.sent[0]
+
+    # Rule-appropriate, distinct outcomes — driven by the bundle, not by host-side rules.
+    assert caster.state.hp == 15
+    assert marine.state.hp == 20
