@@ -2,6 +2,7 @@
 
 from face_dancer.hosts.discord.client import DiscordTransport
 from face_dancer.hosts.discord.exchange import Exchange, ExchangeStore
+from face_dancer.hosts.discord.host import DiscordHost
 from face_dancer.hosts.discord.ingest import (
     BLOCK_TAG,
     Admitted,
@@ -19,6 +20,12 @@ from face_dancer.hosts.discord.router import (
     StartExchange,
     classify,
 )
+from face_dancer.hosts.discord.session import (
+    DiscordSession,
+    ExchangeAbandoned,
+    ExchangeChannel,
+    SessionError,
+)
 from face_dancer.hosts.discord.transport import (
     FakeTransport,
     InboundHandler,
@@ -26,14 +33,19 @@ from face_dancer.hosts.discord.transport import (
     Transport,
     is_addressed,
 )
+from face_dancer.hosts.discord.waiters import Waiters
 
 __all__ = [
     "Action",
     "Admitted",
     "BLOCK_TAG",
     "DeliverToExchange",
+    "DiscordHost",
+    "DiscordSession",
     "DiscordTransport",
     "Exchange",
+    "ExchangeAbandoned",
+    "ExchangeChannel",
     "ExchangeStore",
     "FakeTransport",
     "Ignore",
@@ -43,8 +55,10 @@ __all__ = [
     "NoStructuredBlock",
     "Rejected",
     "ReplyError",
+    "SessionError",
     "StartExchange",
     "Transport",
+    "Waiters",
     "classify",
     "ingest",
     "is_addressed",
