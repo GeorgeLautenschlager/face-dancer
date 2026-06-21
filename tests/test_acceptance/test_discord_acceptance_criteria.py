@@ -183,3 +183,37 @@ async def test_p1_02_valid_propose_auto_contests_as_prose_no_model() -> None:
 
     # The contest surfaced the character's claim as prose (the renderer's saving-throw phrasing).
     assert "saving throw" in transport.sent[0]
+
+
+# --- P1-#3: the host mints a delta_id and reassembles the exchange from interleaved messages. ---
+
+
+async def test_p1_03_minted_delta_id_reassembles_interleaved_exchange() -> None:
+    """The host mints a delta_id, surfaces it for the DM to echo, and correlates the exchange's
+    later messages to it even when unrelated channel chatter is interleaved."""
+    transport = FakeTransport()
+    bundle = _caster_bundle()
+    store = ExchangeStore(ttl_seconds=60, mint=lambda: DELTA)
+    host = _make_host(transport, bundle, store=store, rng=random.Random(0))
+    host.start()
+
+    # 1. Addressed propose: the host mints DELTA and surfaces it in the contest post.
+    await transport.deliver(_inbound(_block(_propose_fire(amount=10)), addressed=True))
+    await _until(lambda: len(transport.sent) >= 1)
+    assert str(DELTA) in transport.sent[0]
+
+    # 2. Unrelated chatter interleaves; it must not disturb the live exchange.
+    await transport.deliver(_inbound("meanwhile, someone else says something", addressed=False))
+
+    # 3. The correlated roll request (carrying DELTA) reassembles to the right exchange.
+    await transport.deliver(
+        _inbound(_block(RequestRoll(correlation_id=DELTA, kind="dexterity_save", dc=15)),
+                 addressed=False)
+    )
+    await _until(lambda: len(transport.sent) >= 2)
+    assert "rolls 16 (natural 13 + 3)" in transport.sent[1]
+
+    # 4. The correlated apply (same DELTA) completes and closes the reassembled exchange.
+    await transport.deliver(_inbound(_block(_apply(DELTA, amount=5)), addressed=False))
+    await _until(lambda: store.get(DELTA) is None)
+    assert bundle.state.hp == 15
