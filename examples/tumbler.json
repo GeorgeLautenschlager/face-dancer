@@ -1,0 +1,41 @@
+{
+  "character_id": "00000000-0000-0000-0000-0000000000aa",
+  "name": "Tumbler",
+  "bundle_version": 1,
+  "sheet": {
+    "stats": {},
+    "modifiers": {
+      "dexterity_save": 3
+    }
+  },
+  "state": {
+    "hp": 20,
+    "conditions": [],
+    "resources": {
+      "potion": 3
+    },
+    "position": null
+  },
+  "rider": {
+    "clauses": [
+      {
+        "claim": "fire lets me dive for cover, grant a save",
+        "trigger": {
+          "tags": [
+            "fire"
+          ],
+          "op": null
+        },
+        "kind": "mechanical",
+        "source": "seed",
+        "effect": {
+          "op": "grant_save",
+          "payload": {
+            "kind": "dexterity_save"
+          }
+        },
+        "order": null
+      }
+    ]
+  }
+}

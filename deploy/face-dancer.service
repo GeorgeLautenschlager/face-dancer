@@ -1,0 +1,17 @@
+[Unit]
+Description=face-dancer Discord bot (Tumbler)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/aldric/face-dancer
+EnvironmentFile=%h/.config/face-dancer/bot.env
+# Replace with the absolute path printed by `pyenv which python` (the 3.12 interpreter
+# that has face-dancer installed with the [discord] extra):
+ExecStart=/REPLACE/WITH/pyenv/python -m face_dancer.hosts.discord
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
