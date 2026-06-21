@@ -86,3 +86,54 @@ async def test_dispatch_ignores_unaddressed_chatter():
     host.start()
     await transport.deliver(_inbound("just chatting in the channel", addressed=False))
     assert transport.sent == []
+
+
+async def _until(predicate, *, timeout: float = 2.0) -> None:
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    while not predicate():
+        if loop.time() > deadline:
+            raise AssertionError("condition not met within timeout")
+        await asyncio.sleep(0.01)
+
+
+async def test_full_reactive_round_trip_over_discord():
+    transport = FakeTransport()
+    bundle = _bundle()
+    store = ExchangeStore(ttl_seconds=60, mint=lambda: DELTA)
+    host = DiscordHost(
+        transport=transport,
+        bundle=bundle,
+        gateway=NullModelGateway(),
+        store=store,
+        character_id=CHAR,
+        timeout=5.0,
+        rng=random.Random(0),
+    )
+    host.start()
+
+    # 1. DM proposes 10 fire damage (addressed). Host mints DELTA; the character auto-contests.
+    fire = ProposeDelta(
+        correlation_id=uuid4(),
+        delta=Delta(
+            op=EffectOp.REDUCE,
+            tags=frozenset({"fire"}),
+            payload={"target": "hp", "amount": 10},
+        ),
+    )
+    await transport.deliver(_inbound(_block(fire), addressed=True))
+    await _until(lambda: len(transport.sent) >= 1)
+    assert "saving throw" in transport.sent[0]
+    assert str(DELTA) in transport.sent[0]  # the delta_id is surfaced for the DM to echo
+
+    # 2. DM requests a dexterity save, carrying the minted delta_id. The character rolls.
+    request = RequestRoll(correlation_id=DELTA, kind="dexterity_save", dc=15)
+    await transport.deliver(_inbound(_block(request), addressed=False))
+    await _until(lambda: len(transport.sent) >= 2)
+    assert "rolls 16 (natural 13 + 3)" in transport.sent[1]
+
+    # 3. The save passed (16 >= 15); the DM applies the halved 5 damage with the same delta_id.
+    await transport.deliver(_inbound(_block(_apply(DELTA, amount=5)), addressed=False))
+    await _until(lambda: store.get(DELTA) is None)  # the exchange closes on completion
+
+    assert bundle.state.hp == 15  # 20 - 5, proving the interleaved round-trip applied correctly
