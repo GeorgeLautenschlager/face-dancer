@@ -1,0 +1,75 @@
+"""Routing classifier for the Discord host (issue #55): pure inbound-message verdicts."""
+
+from uuid import UUID, uuid4
+
+from face_dancer.hosts.discord.exchange import ExchangeStore
+from face_dancer.hosts.discord.router import (
+    DeliverToExchange,
+    Ignore,
+    ReplyError,
+    StartExchange,
+    classify,
+)
+from face_dancer.hosts.discord.transport import InboundMessage
+from face_dancer.protocol import ApplyDelta, Delta, EffectOp, Message, ProposeDelta
+
+CHAR = "char-1"
+
+
+def _inbound(content: str, *, addressed: bool) -> InboundMessage:
+    return InboundMessage(
+        message_id="m1",
+        channel_id="c1",
+        author_id="dm",
+        content=content,
+        mentions=frozenset({CHAR}) if addressed else frozenset(),
+        created_at=0.0,
+    )
+
+
+def _block(message: Message) -> str:
+    return f"```facedancer\n{message.model_dump_json()}\n```"
+
+
+def _propose() -> ProposeDelta:
+    return ProposeDelta(
+        correlation_id=uuid4(),
+        delta=Delta(op=EffectOp.REDUCE, tags=frozenset({"fire"}), payload={"amount": 5}),
+    )
+
+
+def _apply(correlation_id: UUID) -> ApplyDelta:
+    return ApplyDelta(
+        correlation_id=correlation_id,
+        delta=Delta(op=EffectOp.REDUCE, tags=frozenset({"fire"}), payload={"amount": 5}),
+    )
+
+
+def _store_with_open(delta_id: UUID) -> ExchangeStore:
+    store = ExchangeStore(ttl_seconds=100, mint=lambda: delta_id)
+    store.open()
+    return store
+
+
+def _classify(content, *, addressed, store=None):
+    store = store if store is not None else ExchangeStore(ttl_seconds=100)
+    return classify(_inbound(content, addressed=addressed), store=store, character_id=CHAR)
+
+
+def test_unaddressed_prose_is_ignored():
+    assert isinstance(_classify("hello there", addressed=False), Ignore)
+
+
+def test_addressed_prose_is_ignored():
+    assert isinstance(_classify("hey char", addressed=True), Ignore)
+
+
+def test_addressed_propose_starts_an_exchange():
+    propose = _propose()
+    action = _classify(_block(propose), addressed=True)
+    assert isinstance(action, StartExchange)
+    assert action.propose == propose
+
+
+def test_unaddressed_propose_is_ignored():
+    assert isinstance(_classify(_block(_propose()), addressed=False), Ignore)
