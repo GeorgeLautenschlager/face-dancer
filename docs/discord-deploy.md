@@ -68,9 +68,17 @@ journalctl --user -u face-dancer -f     # watch logs; expect a discord.py "logge
 
 ## 6. Live smoke test
 
-In the target channel, @mention the bot (replace `@Tumbler` with the bot's actual mention) and
-send a `propose_delta`. The first block needs a `correlation_id` to validate, but the host mints
-its own and overrides it, so any UUID (e.g. all-zeros) works:
+In the target channel, @mention the bot and send a `propose_delta`.
+
+> **The mention must be a real Discord mention of the bot account, not the literal text
+> `@Tumbler`.** "Tumbler" is the character bundle; the bot's Discord account has whatever
+> username you gave the application, which is usually *not* "Tumbler". Type `@`, pick the bot
+> from the autocomplete popup (so it becomes a blue pill), and send. If the raw message text
+> still reads `@Tumbler` instead of a `<@id>` mention, `message.mentions` is empty, the gate
+> never fires, and the bot stays silent with no error.
+
+The first block needs a `correlation_id` to validate, but the host mints its own and overrides
+it, so any UUID (e.g. all-zeros) works:
 
 ````
 @Tumbler
